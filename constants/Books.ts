@@ -13,6 +13,14 @@ export const BOOKS: Book[] = [
     dateCompleted: "",
   },
   {
+    name: "Regime Change: Inside the Imperial Presidency of Donald Trump",
+    author: "Maggie Haberman, Jonathan Swan",
+    genre: "Politics",
+    status: BookStatus.Read,
+    dateStarted: "13/11/2026",
+    dateCompleted: "11/12/2026",
+  },
+  {
     name: "Everything Is Tuberculosis: The History and Persistence of Our Deadliest Infection",
     author: "John Green",
     genre: "Nonfiction",
