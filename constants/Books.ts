@@ -13,6 +13,14 @@ export const BOOKS: Book[] = [
     dateCompleted: "",
   },
   {
+    name: "Selling Social Justice: Why the Ruling Class Loves Antiracism",
+    author: "Jennifer Pan",
+    genre: "Politics",
+    status: BookStatus.Read,
+    dateStarted: "15/12/2026",
+    dateCompleted: "16/12/2026",
+  },
+  {
     name: "Regime Change: Inside the Imperial Presidency of Donald Trump",
     author: "Maggie Haberman, Jonathan Swan",
     genre: "Politics",
