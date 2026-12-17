@@ -216,6 +216,26 @@ export default function PoolGame({
     return horiz ? { u: x, v: y } : { u: y, v: x };
   };
 
+  /** Power from how far the pointer has been dragged from where it pressed. */
+  const updatePull = () => {
+    if (!pull.current || !ptr.current) return;
+    pullAmt.current = cuePull.current
+      ? powerFromDrag(
+          pull.current,
+          ptr.current,
+          aim.current,
+          L * FULL_POWER_DRAG,
+        )
+      : Math.min(
+          1,
+          Math.hypot(
+            ptr.current.u - pull.current.u,
+            ptr.current.v - pull.current.v,
+          ) /
+            (L * FULL_POWER_DRAG),
+        );
+  };
+
   useEffect(() => {
     reducedRef.current = reduced;
   }, [reduced]);
@@ -286,6 +306,8 @@ export default function PoolGame({
       // started off the table can't swing the aim.
       if (e.pointerType === "touch" && activeId.current === null) return;
       ptr.current = toTable(e);
+      // Update power now, not next frame: a fast drag can release before one.
+      updatePull();
       // Move the white straight away so a quick flick still lands, rather
       // than waiting for the next frame.
       if (dragCue.current && ptr.current) {
@@ -546,23 +568,7 @@ export default function PoolGame({
       if (ptr.current && !pull.current && !keyCharge.current) {
         aim.current = Math.atan2(ptr.current.v - cb.v, ptr.current.u - cb.u);
       }
-      if (pull.current && ptr.current) {
-        pullAmt.current = cuePull.current
-          ? powerFromDrag(
-              pull.current,
-              ptr.current,
-              aim.current,
-              L * FULL_POWER_DRAG,
-            )
-          : Math.min(
-              1,
-              Math.hypot(
-                ptr.current.u - pull.current.u,
-                ptr.current.v - pull.current.v,
-              ) /
-                (L * FULL_POWER_DRAG),
-            );
-      }
+      updatePull();
       if (keyCharge.current) {
         pullAmt.current = Math.min(1, pullAmt.current + KEY_CHARGE_RATE);
       }
@@ -776,8 +782,15 @@ export default function PoolGame({
       }
     };
 
-    const frame = () => {
-      raf = requestAnimationFrame(frame);
+    // Game logic is tuned per 60Hz tick. Run it on elapsed time so a slow or
+    // high refresh display plays at the same speed (capped so a stalled tab
+    // doesn't fast-forward).
+    const TICK_MS = 1000 / 60;
+    const MAX_TICKS = 12;
+    let last = performance.now();
+    let acc = 0;
+
+    const tick = () => {
       stepPhysics();
 
       if (strike.current) {
@@ -792,6 +805,16 @@ export default function PoolGame({
       ) {
         stepOpponent();
       }
+    };
+
+    const frame = () => {
+      raf = requestAnimationFrame(frame);
+      const now = performance.now();
+      acc = Math.min(acc + (now - last), TICK_MS * MAX_TICKS);
+      last = now;
+      const ticks = Math.floor(acc / TICK_MS);
+      acc -= ticks * TICK_MS;
+      for (let i = 0; i < ticks; i++) tick();
 
       paintBalls();
       paintPlacement();
