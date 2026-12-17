@@ -52,7 +52,7 @@ test.describe("Pool hero", () => {
     await page.getByRole("button", { name: "End game" }).click();
 
     // The faded-out board is inert (opacity 0 still counts as visible).
-    await expect(page.locator("[inert] [data-testid=\"pool-felt\"]")).toHaveCount(
+    await expect(page.locator('[inert] [data-testid="pool-felt"]')).toHaveCount(
       1,
     );
     const coin = page.getByRole("button", { name: "Open pool game" });
@@ -88,7 +88,7 @@ test.describe("Pool hero", () => {
 
     await test.step("The coin is inert so it cannot be clicked or focused", async () => {
       await expect(
-        page.locator("[inert] button[aria-label=\"Open pool game\"]"),
+        page.locator('[inert] button[aria-label="Open pool game"]'),
       ).toHaveCount(1);
     });
   });
