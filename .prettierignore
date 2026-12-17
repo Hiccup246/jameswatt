@@ -41,3 +41,6 @@ next-env.d.ts
 
 # design handoff reference (not app code)
 /design_handoff_*/
+
+# lockfile is written by pnpm
+pnpm-lock.yaml
