@@ -142,8 +142,10 @@ test.describe("Pool hero", () => {
     await page.mouse.move(aimAt.x, aimAt.y);
     await page.mouse.down();
     // Drag sideways to set a gentle power without changing the locked aim.
-    await page.mouse.move(aimAt.x + 15, aimAt.y + 15, { steps: 5 });
-    await page.mouse.move(aimAt.x + 40, aimAt.y + 40, { steps: 5 });
+    // Power is drag distance over table length, and the mobile table is much
+    // shorter, so keep the drag tiny: a longer one rebounds off the head
+    // cushion on mobile and reaches the rack.
+    await page.mouse.move(aimAt.x + 14, aimAt.y, { steps: 5 });
     await page.mouse.up();
 
     await expect(
