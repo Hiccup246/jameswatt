@@ -11,7 +11,7 @@ jobs:
       - name: Test using Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: "24.18.0"
+          node-version: "26.15.0"
 
       - name: Install pnpm
         run: npm install -g pnpm@10.7.1
