@@ -13,6 +13,14 @@ export const BOOKS: Book[] = [
     dateCompleted: "",
   },
   {
+    name: "I Deliver Parcels in Beijing",
+    author: "Hu Anyan, Jack Hargreaves (Translator)",
+    genre: "Nonfiction",
+    status: BookStatus.Reading,
+    dateStarted: "17/12/2026",
+    dateCompleted: "",
+  },
+  {
     name: "Selling Social Justice: Why the Ruling Class Loves Antiracism",
     author: "Jennifer Pan",
     genre: "Politics",
