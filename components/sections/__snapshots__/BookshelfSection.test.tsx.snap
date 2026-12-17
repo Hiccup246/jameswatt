@@ -165,7 +165,7 @@ exports[`BookshelfSection renders correctly 1`] = `
                       class="max-smaller:order-first order-last text-sm"
                       title="Date Completed"
                     >
-                      16/12/2026
+                      17/12/2026
                     </div>
                   </div>
                 </td>
