@@ -57,7 +57,7 @@ export default defineConfig([
     extends: compat.extends("next/core-web-vitals", "next"),
 
     rules: {
-      quotes: ["error", "double"],
+      quotes: ["error", "double", { avoidEscape: true }],
       semi: "error",
       "no-undef": "off",
 
