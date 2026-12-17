@@ -2,12 +2,15 @@ import {
   BREAK_MESSAGE,
   FOOT_SPOT,
   HEAD_STRING,
+  PHYSICS,
   PoolEngine,
   RACK_ORDER,
   SINK_RATE,
   isOwn,
   pocketsFor,
   roll,
+  scaleOf,
+  spin,
   tableConfig,
   type Shot,
 } from "./engine";
@@ -48,8 +51,8 @@ function runUntilResolved(e: PoolEngine, maxFrames = 2000) {
 
 describe("tableConfig", () => {
   it("returns landscape desktop and portrait mobile sizes", () => {
-    expect(tableConfig(false)).toEqual({ L: 960, Wd: 480, r: 12, maxV: 26 });
-    expect(tableConfig(true)).toEqual({ L: 580, Wd: 300, r: 9, maxV: 17 });
+    expect(tableConfig(false)).toEqual({ L: 960, Wd: 480, r: 12, maxV: 49 });
+    expect(tableConfig(true)).toEqual({ L: 580, Wd: 300, r: 9, maxV: 37 });
   });
 });
 
@@ -152,6 +155,159 @@ describe("physics", () => {
     e.moving = true;
     runUntilResolved(e);
     expect(e.balls[1].on).toBe(false);
+  });
+});
+
+describe("realistic physics", () => {
+  const frames = (e: PoolEngine, n: number) => {
+    for (let i = 0; i < n; i++) e.step();
+  };
+  const mps = (e: PoolEngine, px: number) => (px * 60) / scaleOf(e.cfg);
+
+  it("launches full power at about 7 m/s", () => {
+    const e = setup();
+    clearTable(e);
+    e.shoot(0, 1);
+    expect(mps(e, e.cue.du)).toBeCloseTo(PHYSICS.maxSpeed, 0);
+  });
+
+  it("slides then rolls, ending at 5/7 of the launch speed", () => {
+    const e = setup();
+    clearTable(e);
+    e.cue.u = 60;
+    e.cue.v = 240;
+    e.shoot(0, 0.3);
+    const v0 = e.cue.du;
+    frames(e, 4);
+    // Still sliding: the ball spins slower than a rolling ball would.
+    expect(e.cue.wy * e.cfg.r).toBeLessThan(e.cue.du);
+    // Slide lasts 2/7 v0 / (mu g), about 0.3 s for 2.1 m/s. Check shortly after.
+    frames(e, 40);
+    expect(e.cue.wy * e.cfg.r).toBeCloseTo(e.cue.du, 3);
+    const rollingLoss = (PHYSICS.muRoll * PHYSICS.g * scaleOf(e.cfg)) / 3600;
+    // Speed is 5/7 v0 minus a little rolling resistance over the whole time.
+    expect(e.cue.du).toBeGreaterThan((5 / 7) * v0 - rollingLoss * 44 - 0.05);
+    expect(e.cue.du).toBeLessThan((5 / 7) * v0 + 0.01);
+  });
+
+  it("decelerates at a constant rate while rolling", () => {
+    const e = setup();
+    clearTable(e);
+    e.cue.u = 60;
+    e.cue.v = 240;
+    e.shoot(0, 0.12);
+    frames(e, 60);
+    const v1 = e.cue.du;
+    frames(e, 30);
+    const v2 = e.cue.du;
+    frames(e, 30);
+    const v3 = e.cue.du;
+    expect(v1 - v2).toBeCloseTo(v2 - v3, 3);
+  });
+
+  it("stops a rolling ball from 0.6 m/s in about 3.4 seconds", () => {
+    const e = setup();
+    clearTable(e);
+    e.cue.u = 40;
+    e.cue.v = 240;
+    const px = scaleOf(e.cfg);
+    e.cue.du = (0.6 * px) / 60;
+    e.cue.wy = e.cue.du / e.cfg.r;
+    e.moving = true;
+    let f = 0;
+    while (e.cue.du > 0 && f < 2000) {
+      e.step();
+      f++;
+    }
+    const seconds = f / 60;
+    expect(seconds).toBeGreaterThan(3);
+    expect(seconds).toBeLessThan(4);
+  });
+
+  it("follows through after a dead-centre hit on a stationary ball", () => {
+    const e = setup();
+    clearTable(e);
+    e.cue.u = 300;
+    e.cue.v = 240;
+    e.balls[1].u = 380;
+    e.balls[1].v = 240;
+    e.shoot(0, 0.5);
+    frames(e, 30);
+    expect(e.balls[1].du).toBeGreaterThan(0);
+    // Cue ball stops almost dead at contact, then top spin carries it forward.
+    expect(e.cue.du).toBeGreaterThan(0);
+  });
+
+  it("conserves momentum in a head-on equal-mass hit", () => {
+    const e = setup();
+    clearTable(e);
+    e.cue.u = 300;
+    e.cue.v = 240;
+    e.balls[1].u = 322;
+    e.balls[1].v = 240;
+    e.cue.du = 8;
+    e.moving = true;
+    e.step();
+    const total = e.cue.du + e.balls[1].du;
+    expect(total).toBeGreaterThan(7.6);
+    expect(total).toBeLessThan(8.01);
+    expect(e.balls[1].du).toBeGreaterThan(7);
+  });
+
+  it("loses more speed at a cushion when it hits harder", () => {
+    const bounce = (speed: number) => {
+      const e = setup();
+      clearTable(e);
+      e.cue.u = 400;
+      e.cue.v = e.cfg.r + 1;
+      e.cue.dv = -speed;
+      e.cue.wx = speed / e.cfg.r;
+      e.moving = true;
+      e.step();
+      return e.cue.dv / speed;
+    };
+    const slow = bounce(2);
+    const fast = bounce(40);
+    expect(slow).toBeGreaterThan(0.85);
+    expect(fast).toBeLessThan(slow);
+    expect(fast).toBeGreaterThan(0.5);
+  });
+
+  it("kicks off an angled cushion with side spin changing the angle", () => {
+    const run = (wz: number) => {
+      const e = setup();
+      clearTable(e);
+      e.cue.u = 400;
+      e.cue.v = e.cfg.r + 1;
+      e.cue.du = 6;
+      e.cue.dv = -6;
+      e.cue.wz = wz;
+      e.moving = true;
+      e.step();
+      return e.cue.du;
+    };
+    expect(run(0.3)).not.toBeCloseTo(run(-0.3), 1);
+  });
+
+  it("never gains energy over a long break", () => {
+    const e = setup();
+    e.place = null;
+    e.shoot(0, 1);
+    const energy = () =>
+      e.balls.reduce(
+        (sum, b) => (b.on ? sum + b.du * b.du + b.dv * b.dv : sum),
+        0,
+      );
+    let last = energy();
+    let peak = last;
+    let resolved = false;
+    for (let i = 0; i < 6000 && !resolved; i++) {
+      resolved = e.step();
+      e.tickSinks();
+      peak = Math.max(peak, energy());
+    }
+    expect(peak).toBeLessThan(last * 1.05);
+    expect(resolved).toBe(true);
   });
 });
 
@@ -396,7 +552,7 @@ describe("planOpponentShot", () => {
     // A shot already taken, so this is not treated as the break.
     e.shots = 1;
     const plan = e.planOpponentShot(0);
-    expect(plan.power).toBeGreaterThan(0.29);
+    expect(plan.power).toBeGreaterThan(0.11);
     expect(plan.power).toBeLessThanOrEqual(0.92);
   });
 
@@ -415,6 +571,56 @@ describe("roll", () => {
     const len = Math.hypot(...b.o.n);
     expect(len).toBeGreaterThan(0.99);
     expect(len).toBeLessThan(1.01);
+  });
+});
+
+describe("spin", () => {
+  it("matches roll for a ball rolling along the screen x axis", () => {
+    const a = setup().balls[1];
+    const b = setup().balls[1];
+    roll(a, 12, 0, 12, () => 1);
+    spin(b, 0, 1, 0, () => 1);
+    a.o.n.forEach((x, i) => expect(b.o.n[i]).toBeCloseTo(x, 9));
+  });
+
+  it("turns the markings of a moving ball on both table orientations", () => {
+    for (const horizontal of [true, false]) {
+      const e = setup();
+      e.horizontal = horizontal;
+      clearTable(e);
+      const before = [...e.cue.o.n];
+      e.shoot(0, 0.3);
+      for (let i = 0; i < 10; i++) e.step();
+      expect(e.cue.o.n).not.toEqual(before);
+      expect(Math.hypot(...e.cue.o.n)).toBeCloseTo(1, 1);
+    }
+  });
+
+  it("rolls the same way on the portrait table as on the landscape one", () => {
+    // Landscape: u is screen x. Portrait: u is screen y, so every screen
+    // vector is the landscape one with x and y swapped.
+    const turned = (horizontal: boolean) => {
+      const e = setup();
+      e.horizontal = horizontal;
+      clearTable(e);
+      e.cue.u = 60;
+      e.cue.v = 240;
+      const sw = (v: [number, number, number]): [number, number, number] =>
+        horizontal ? v : [v[1], v[0], v[2]];
+      e.cue.o = {
+        n: sw([0.3, 0.5, Math.sqrt(1 - 0.34)]),
+        a: sw([1, 0, 0]),
+        t1: sw([0, 1, 0]),
+      };
+      e.shoot(0, 0.2);
+      for (let i = 0; i < 90; i++) e.step();
+      return e.cue.o.n;
+    };
+    const h = turned(true);
+    const v = turned(false);
+    expect(v[0]).toBeCloseTo(h[1], 5);
+    expect(v[1]).toBeCloseTo(h[0], 5);
+    expect(v[2]).toBeCloseTo(h[2], 5);
   });
 });
 

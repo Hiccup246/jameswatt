@@ -88,6 +88,13 @@ interface OpponentTurn {
 }
 
 // James takes about five seconds per turn. Times are ms since his turn began.
+/** Stacking order on the board: a sinking ball drops under the hole, live balls sit above it. */
+const SINK_Z = 1;
+const HOLE_Z = 2;
+const BALL_Z = 3;
+const OVERLAY_Z = 4;
+const CUE_Z = 5;
+
 const OPPONENT_SWAY_END = 1400;
 const OPPONENT_AIM_END = 3100;
 const OPPONENT_PULL_START = 3300;
@@ -156,6 +163,7 @@ export default function PoolGame({
   const engineRef = useRef<PoolEngine | null>(null);
   if (!engineRef.current) engineRef.current = new PoolEngine(cfg);
   const engine = engineRef.current;
+  engine.horizontal = horiz;
 
   // Bumped on game events (shot resolved, re-rack) so React-rendered UI refreshes.
   const [, setVersion] = useState(0);
@@ -649,6 +657,7 @@ export default function PoolGame({
             sk.v0 + (sk.pv - sk.v0) * k,
           );
           const [pcx, pcy] = map(sk.pu, sk.pv);
+          el.style.zIndex = String(SINK_Z);
           const rolling = t < SINK_ROLL_END && !reducedRef.current;
           const prev = prevPos.current[b.n];
           if (rolling && prev) roll(b, x - prev.x, y - prev.y, r, Math.random);
@@ -678,9 +687,14 @@ export default function PoolGame({
           }
         } else if (b.on) {
           removeClone(b.n);
+          el.style.zIndex = String(BALL_Z);
           const [x, y] = map(b.u, b.v);
           const prev = prevPos.current[b.n];
-          if (prev) roll(b, x - prev.x, y - prev.y, r, Math.random);
+          // While the shot runs the engine turns the markings from the ball's
+          // spin. Otherwise (placing the white) roll them by the slide.
+          if (prev && !engine.moving) {
+            roll(b, x - prev.x, y - prev.y, r, Math.random);
+          }
           prevPos.current[b.n] = { x, y };
           el.style.transform = `translate(${x - r}px,${y - r}px)`;
           el.style.visibility = "visible";
@@ -1017,6 +1031,26 @@ export default function PoolGame({
               className="pointer-events-none object-cover object-[50%_22%]"
             />
           </div>
+          <div
+            ref={kitchenRef}
+            aria-hidden
+            className="pointer-events-none absolute top-0 left-0"
+            style={{
+              width: kitchenW,
+              height: kitchenH,
+              background: pal.kitchenBg,
+              opacity: 0,
+              transition: reduced ? "none" : "opacity .3s ease",
+            }}
+          />
+        </div>
+        {/* Balls live outside the felt so they are never clipped and sit above
+            the pocket holes. A ball sinking drops below the hole (SINK_Z). */}
+        <div
+          aria-hidden
+          className="pointer-events-none absolute"
+          style={{ left: rail, top: rail, width: SW, height: SH }}
+        >
           {Array.from({ length: 16 }, (_, n) => {
             const stripe = n > 8;
             return (
@@ -1032,6 +1066,7 @@ export default function PoolGame({
                   height: r * 2,
                   background: n === 0 ? IVORY : BALL_COLORS[stripe ? n - 8 : n],
                   boxShadow: BALL_SHADOW,
+                  zIndex: BALL_Z,
                   transform: "translate(-999px,-999px)",
                   opacity: open ? 1 : 0,
                   transition: piecesTransition,
@@ -1075,18 +1110,6 @@ export default function PoolGame({
             );
           })}
           <div
-            ref={kitchenRef}
-            aria-hidden
-            className="pointer-events-none absolute top-0 left-0"
-            style={{
-              width: kitchenW,
-              height: kitchenH,
-              background: pal.kitchenBg,
-              opacity: 0,
-              transition: reduced ? "none" : "opacity .3s ease",
-            }}
-          />
-          <div
             ref={handRef}
             aria-hidden
             className="pointer-events-none absolute top-0 left-0 box-border rounded-full"
@@ -1096,12 +1119,14 @@ export default function PoolGame({
               border: `2px dashed ${pal.guideInk}`,
               filter: HAND_SHADOW,
               opacity: 0,
+              zIndex: OVERLAY_Z,
             }}
           />
           <svg
             width={SW}
             height={SH}
             className="pointer-events-none absolute top-0 left-0 overflow-visible"
+            style={{ zIndex: OVERLAY_Z }}
           >
             <g ref={guideRef} style={{ opacity: 0, filter: GUIDE_SHADOW }}>
               {[g1Ref, g2Ref, g3Ref].map((ref, i) => (
@@ -1138,6 +1163,7 @@ export default function PoolGame({
               margin: -p.d / 2,
               background: pal.holeBg,
               boxShadow: `0 0 0 2px ${pal.pocketBg}`,
+              zIndex: HOLE_Z,
             }}
           >
             <div
@@ -1173,6 +1199,7 @@ export default function PoolGame({
             boxShadow: CUE_SHADOW,
             transformOrigin: "0 50%",
             opacity: 0,
+            zIndex: CUE_Z,
           }}
         />
       </div>
