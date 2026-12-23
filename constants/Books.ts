@@ -16,9 +16,9 @@ export const BOOKS: Book[] = [
     name: "I Deliver Parcels in Beijing",
     author: "Hu Anyan, Jack Hargreaves (Translator)",
     genre: "Nonfiction",
-    status: BookStatus.Reading,
+    status: BookStatus.Read,
     dateStarted: "17/12/2026",
-    dateCompleted: "",
+    dateCompleted: "22/12/2026",
   },
   {
     name: "Selling Social Justice: Why the Ruling Class Loves Antiracism",
