@@ -8,9 +8,9 @@ export const BOOKS: Book[] = [
     name: "The Vegetarian",
     author: "Han Kang, Deborah Smith (Translator)",
     genre: "Fiction",
-    status: BookStatus.Reading,
+    status: BookStatus.Read,
     dateStarted: "28/06/2026",
-    dateCompleted: "",
+    dateCompleted: "25/12/2026",
   },
   {
     name: "I Deliver Parcels in Beijing",
